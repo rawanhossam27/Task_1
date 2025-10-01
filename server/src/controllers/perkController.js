@@ -70,9 +70,37 @@ export async function createPerk(req, res, next) {
 // TODO
 // Update an existing perk by ID and validate only the fields that are being updated 
 export async function updatePerk(req, res, next) {
-  
-}
+  try {
+    // Make every field optional in update schema
+    const updateSchema = perkSchema.fork(
+      Object.keys(perkSchema.describe().keys), // get all keys in schema
+      (schema) => schema.optional()
+    );
 
+    // Validate only provided fields
+    const { value, error } = updateSchema
+      .prefs({ noDefaults: true })
+      .validate(req.body);
+
+    if (error) {
+      return res.status(400).json({ message: error.message });
+    }
+
+    const doc = await Perk.findByIdAndUpdate(
+      req.params.id,
+      { $set: value },
+      { new: true, runValidators: true }
+    );
+
+    if (!doc) {
+      return res.status(404).json({ message: 'Perk not found' });
+    }
+
+    res.json(doc);
+  } catch (err) {
+    next(err);
+  }
+}
 
 // Delete a perk by ID
 export async function deletePerk(req, res, next) {
